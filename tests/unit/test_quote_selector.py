@@ -67,7 +67,9 @@ def test_quote_selector_empty_database() -> None:
 
 def test_quote_pair_insufficient_quotes() -> None:
     """Test quote pair selection with only one quote."""
-    db = QuoteDatabase(quotes=[Quote(id=1, text="Only quote", character="Test", episode="Test", season=1)])
+    db = QuoteDatabase(
+        quotes=[Quote(id=1, text="Only quote", character="Test", episode="Test", season=1)]
+    )
     selector = QuoteSelector(db)
     session = Session()
 

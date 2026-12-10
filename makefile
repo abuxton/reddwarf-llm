@@ -1,9 +1,2 @@
-# Copyright (c) HashiCorp, Inc.
-# SPDX-License-Identifier: MPL-2.0
-
-# This should be symlinked into each individual track
-# directory - not useful to run it in the 'common' directory
-
-REPO_TOP=$(shell git rev-parse --show-toplevel)
-
-include ${REPO_TOP}/common/mk/core.mk
+# Red Dwarf LLM — run `make` to list targets.
+include $(shell git rev-parse --show-toplevel 2>/dev/null || pwd)/common/mk/core.mk

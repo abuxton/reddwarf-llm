@@ -5,7 +5,8 @@ This script parses .srt subtitle files from the reddwarfsubs repository
 and extracts memorable quotes with character attribution.
 
 Usage:
-    python scripts/extract_quotes.py --subs-dir /path/to/reddwarfsubs --output src/reddwarf/quotes/quotes.json
+    python scripts/extract_quotes.py --subs-dir data/reddwarfsubs \
+        --output src/reddwarf/quotes/quotes.json
 """
 
 import argparse
@@ -153,7 +154,6 @@ def extract_quotes_from_directory(subs_dir: Path) -> list[Quote]:
         List of extracted Quote objects
     """
     quotes: list[Quote] = []
-    quote_id = 1
 
     # Find all season directories
     season_dirs = sorted([d for d in subs_dir.iterdir() if d.is_dir()])
@@ -354,7 +354,7 @@ def main() -> None:
         json.dump(all_quotes, f, indent=2, ensure_ascii=False)
 
     print(f"✅ Quotes saved to {args.output}")
-    print(f"🎉 Smeg! That's done!")
+    print("🎉 Smeg! That's done!")
 
 
 if __name__ == "__main__":

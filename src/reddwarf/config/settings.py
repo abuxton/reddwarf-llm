@@ -1,7 +1,6 @@
 """Settings management with Pydantic validation and environment variable overrides."""
 
 import os
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
