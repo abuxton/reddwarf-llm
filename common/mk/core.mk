@@ -6,9 +6,12 @@ MK_DIR   := $(REPO_TOP)/common/mk
 .DEFAULT_GOAL := help
 
 # Optional local overrides (e.g. REDDWARF_CHAT_MODEL=qwen2.5:7b), exported to recipes.
-ifneq (,$(wildcard $(REPO_TOP)/.env))
-include $(REPO_TOP)/.env
-export $(shell sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' $(REPO_TOP)/.env)
+# Lines are KEY=value (an optional leading `export` and surrounding quotes are allowed).
+ENV_FILE := $(REPO_TOP)/.env
+ifneq (,$(wildcard $(ENV_FILE)))
+ENV_KEYS := $(shell sed -n 's/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}\([A-Za-z_][A-Za-z0-9_]*\)=.*/\2/p' $(ENV_FILE))
+$(foreach k,$(ENV_KEYS),$(eval $(k) := $(shell sed -n 's/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}$(k)=//p' $(ENV_FILE) | tail -1 | sed -e 's/^"\(.*\)"[[:space:]]*$$/\1/' -e "s/^'\(.*\)'[[:space:]]*$$/\1/")))
+export $(ENV_KEYS)
 endif
 
 include $(MK_DIR)/reddwarf.mk

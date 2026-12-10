@@ -120,3 +120,13 @@ def test_cli_chat_ends_on_eof(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr("builtins.input", eof)
     assert main(["chat"], client_factory=_factory(fake)) == 0
+
+
+def test_cli_reports_invalid_setting(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("REDDWARF_K", "abc")
+    assert main(["stats"]) == 1
+    err = capsys.readouterr().err
+    assert "retrieval.k" in err
+    assert "Traceback" not in err

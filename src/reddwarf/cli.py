@@ -6,6 +6,8 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Protocol
 
+from pydantic import ValidationError
+
 from .answer import Answerer, format_answer
 from .config.settings import Settings, load_settings
 from .ingest import ingest_corpus
@@ -181,6 +183,15 @@ def main(argv: Sequence[str] | None = None, client_factory: ClientFactory | None
             _cmd_chat(settings, make_client(settings), args.bookends)
         else:
             _cmd_stats(settings)
+    except ValidationError as exc:
+        problems = "; ".join(
+            f"{'.'.join(str(part) for part in err['loc'])}: {err['msg']}" for err in exc.errors()
+        )
+        print(
+            f"✗ Invalid setting ({problems}). Check REDDWARF_* variables and --config.",
+            file=sys.stderr,
+        )
+        return 1
     except (UserError, OllamaError, IndexNotBuiltError, FileNotFoundError) as exc:
         print(f"✗ {exc}", file=sys.stderr)
         return 1
