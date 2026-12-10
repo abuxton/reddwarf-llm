@@ -1,6 +1,6 @@
 {
     "name": "reddwarf-llm",
-    "image": "mcr.microsoft.com/devcontainers/python:3.10",
+    "image": "mcr.microsoft.com/devcontainers/python:3.12",
     "features": {
         "ghcr.io/devcontainers/features/git:1": {}
     },
@@ -16,7 +16,7 @@
                 "github.copilot-chat"
             ],
             "settings": {
-                "python.defaultInterpreterPath": "/usr/local/bin/python",
+                "python.defaultInterpreterPath": "${containerWorkspaceFolder}/.venv/bin/python",
                 "editor.formatOnSave": true,
                 "[python]": {
                     "editor.defaultFormatter": "ms-python.black-formatter",
@@ -38,13 +38,9 @@
             }
         }
     },
-    "postCreateCommand": "pip install -e '.[dev]' && pre-commit install",
-    "forwardPorts": [8000],
-    "portsAttributes": {
-        "8000": {
-            "label": "FastAPI Server",
-            "onAutoForward": "notify"
-        }
-    },
-    "remoteUser": "vscode"
+    "postCreateCommand": "make install && .venv/bin/pre-commit install",
+    "remoteUser": "vscode",
+    "containerEnv": {
+        "OLLAMA_HOST": "http://host.docker.internal:11434"
+    }
 }

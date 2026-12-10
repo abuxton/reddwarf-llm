@@ -22,7 +22,7 @@ class OllamaSettings(BaseModel):
     host: str = "http://localhost:11434"
     chat_model: str = "llama3.2:3b"
     embed_model: str = "nomic-embed-text"
-    temperature: float = Field(default=0.7, ge=0.0, le=2.0)
+    temperature: float = Field(default=0.4, ge=0.0, le=2.0)
     timeout_seconds: float = Field(default=120.0, gt=0)
 
 

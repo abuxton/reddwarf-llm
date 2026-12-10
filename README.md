@@ -1,191 +1,142 @@
-# Red Dwarf Tiny LLM 🚀
+# Red Dwarf LLM 🚀
 
-> *"Everybody's dead, Dave. Everybody's dead, Dave."* - Holly
+> *"Everybody's dead, Dave."* — Holly
 
-A tiny LLM inference service that bookends responses with Red Dwarf quotes. Because Holly's IQ is declining, but yours doesn't have to.
+Ask Holly, the ship's computer, about *Red Dwarf* and get answers drawn from the
+show's own dialogue. Everything runs on your machine: the subtitles live in a local
+SQLite database, and a local model (via [Ollama](https://ollama.com)) does the
+searching and the talking. No cloud APIs, no GPU required.
 
-## 🎯 What Is This?
+```console
+$ make ask Q="Why does Rimmer hate gazpacho soup?"
+A question that requires some careful analysis. According to the transcripts, Rimmer's
+aversion to gazpacho soup stems from his embarrassing experience at the Captain's Table,
+where he was served gazpacho soup for the first time and didn't know it was meant to be
+served cold. [...] This experience led to him never eating at the Captain's Table again,
+effectively ending his career. [3], [4]
 
-Red Dwarf LLM is a humorous, community-driven project that runs tiny language models (TinyLlama-1.1B, Phi-2) on consumer hardware with automatic Red Dwarf quote formatting. Perfect for hobbyist developers who want to experiment with AI without enterprise-grade GPUs.
+Sources:
+  [1] Series I · Me2 (01-06) @ 00:09:35
+  [2] Series I · Me2 (01-06) @ 00:14:00
+  [3] Series I · Me2 (01-06) @ 00:24:50
+  [4] Series I · Me2 (01-06) @ 00:26:10
+  ...
+```
 
-### Features
+The default `llama3.2:3b` is small and quick but can still muddle details. For better
+answers, use a bigger model: `make models ask CHAT_MODEL=qwen2.5:7b Q="..."`.
 
-- 🤖 **Tiny models** that run on <8GB VRAM (or CPU if you're patient)
-- 🎭 **Red Dwarf quotes** automatically bookend all responses
-- 🐳 **Docker & devcontainer** support for easy setup
-- 📊 **Performance monitoring** with structured logs
-- 🔧 **Model selection** between TinyLlama and Phi-2
-- 🧪 **80%+ test coverage** with pytest
-- 📝 **Full type hints** validated by mypy --strict
+## How it works
 
-## 🚧 Project Status
+1. **`make data`** fetches every episode's subtitles from
+   [science-room/reddwarfsubs](https://github.com/science-room/reddwarfsubs) into
+   `data/reddwarfsubs` (git-ignored, never committed here).
+2. **`make ingest`** parses the `.srt` files and groups the lines into scene-sized
+   chunks in `data/reddwarf.db`, with a full-text keyword index.
+3. **`make index`** has a local embedding model (`nomic-embed-text`) turn each chunk
+   into a vector, so questions can match by meaning as well as by exact words.
+4. **`make ask` / `make chat`** find the most relevant chunks (keyword and meaning
+   search, merged), hand them to a local chat model (`llama3.2:3b`) with Holly's
+   persona, and print the answer with numbered sources: episode and timestamp.
 
-**Current Phase: MVP Implementation (Phase 3)**
+The subtitles don't say who is speaking, so sources are cited by episode and time.
+Holly is told to say when she isn't sure who said what.
 
-- ✅ Phase 1: Project scaffolding and setup (Complete)
-- ✅ Phase 2: Foundational infrastructure (Complete)
-- 🔄 Phase 3: Core inference engine (In Progress)
-- ⏳ Phase 4-10: Additional features (Pending)
+## Requirements
 
-See [specs/001-reddwarf-llm/tasks.md](specs/001-reddwarf-llm/tasks.md) for detailed task breakdown.
+- macOS or Linux, about 4 GB free disk for models + data
+- [Ollama](https://ollama.com/download): `brew install ollama`
+- [uv](https://docs.astral.sh/uv/) (`brew install uv`) **or** Python 3.12 on your PATH
+- `git` and `make`
 
-## 📦 Installation
-
-### Prerequisites
-
-- Python 3.10+
-- 8GB RAM minimum (4GB+ VRAM recommended)
-- 15GB free disk space
-
-### Quick Start (Development)
+## Quick start
 
 ```bash
-# Clone the repository
-git clone https://github.com/abuxton/reddwarf-llm.git
-cd reddwarf-llm
-
-# Install in editable mode with dev dependencies
-make -f Makefile.reddwarf install
-
-# Download models (TinyLlama + Phi-2, ~2-3GB)
-make -f Makefile.reddwarf download-models
-
-# Run tests
-make -f Makefile.reddwarf test
-
-# Start API server
-make -f Makefile.reddwarf run
+ollama serve            # in another terminal (or: brew services start ollama)
+make setup              # venv + subtitles + models + ingest + index (first run: a few minutes)
+make ask Q="What happened to the rest of the crew?"
+make chat               # interactive; type 'quit' to leave
 ```
 
-Visit `http://localhost:8000/docs` for interactive API documentation.
+Add `BOOKENDS=1` to wrap answers in a classic Red Dwarf quote at each end:
+`make ask Q="..." BOOKENDS=1`.
 
-## 🐳 Docker Deployment
+Run `make` on its own to list every target. The main ones:
 
-```bash
-# Build image
-make -f Makefile.reddwarf docker-build
+| Target | What it does |
+|---|---|
+| `make setup` | Everything below, in order |
+| `make install` | Create `.venv` (Python 3.12) and install the package |
+| `make data` | Clone or update the subtitles in `data/reddwarfsubs` |
+| `make models` | `ollama pull` the chat and embedding models |
+| `make ingest` | Load the subtitles into `data/reddwarf.db` |
+| `make index` | Embed the dialogue (only what's new for the current model) |
+| `make ask Q="..."` | Ask one question |
+| `make chat` | Talk to Holly |
+| `make stats` | Episodes, chunks and indexed count |
+| `make test` / `make lint` / `make format` | Tests with coverage, ruff + mypy, black + isort |
+| `make clean` / `make distclean` | Remove caches / also remove `.venv` and `data/` |
 
-# Run container
-make -f Makefile.reddwarf docker-run
-```
+You don't need to activate the virtualenv; every target uses `.venv` directly. The
+CLI is also available as `.venv/bin/python -m reddwarf {ingest,index,ask,chat,stats}`.
 
-## 🎮 Usage
+## Configuration
 
-### API Example
+Set these in your shell, on the `make` command line, or in a `.env` file at the repo root:
 
-```bash
-curl -X POST http://localhost:8000/api/v1/infer \
-  -H "Content-Type: application/json" \
-  -d '{
-    "prompt": "What is the best curry recipe?",
-    "max_tokens": 150,
-    "temperature": 0.8
-  }'
-```
+| Variable | Default | Purpose |
+|---|---|---|
+| `REDDWARF_CHAT_MODEL` (or `CHAT_MODEL`) | `llama3.2:3b` | Ollama model that writes the answers. On a 16 GB+ Mac, `qwen2.5:7b` is a good step up. |
+| `REDDWARF_EMBED_MODEL` (or `EMBED_MODEL`) | `nomic-embed-text` | Ollama embedding model. Changing it needs `make index` again. |
+| `OLLAMA_HOST` | `http://localhost:11434` | Where Ollama is listening |
+| `REDDWARF_K` | `6` | Excerpts given to the model per question |
+| `REDDWARF_TEMPERATURE` | `0.4` | Model creativity, 0–2 (lower sticks closer to the dialogue) |
+| `REDDWARF_SUBS_DIR` | `data/reddwarfsubs` | Subtitle folder |
+| `REDDWARF_DB_PATH` | `data/reddwarf.db` | SQLite database |
 
-**Response:**
-```json
-{
-  "request_id": "a1b2c3d4...",
-  "formatted_response": "Everybody's dead, Dave.\n\nThe best curry recipe requires vindaloo paste, chicken, and a healthy disregard for food safety regulations...\n\nSmoke me a kipper, I'll be back for breakfast!",
-  "opening_quote": {
-    "text": "Everybody's dead, Dave.",
-    "character": "Holly"
-  },
-  "closing_quote": {
-    "text": "Smoke me a kipper, I'll be back for breakfast!",
-    "character": "Ace Rimmer"
-  },
-  "inference_time_ms": 1245.7,
-  "tokens_generated": 78
-}
-```
+Chunk sizes and the rest live in [`src/reddwarf/config/defaults.yaml`](src/reddwarf/config/defaults.yaml);
+pass your own YAML with `python -m reddwarf --config my.yaml ...`.
 
-## 🏗️ Architecture
+## Project layout
 
 ```
 src/reddwarf/
-├── config/         # Settings and configuration
-├── quotes/         # Red Dwarf quote database
-├── model/          # Model loading and registry
-├── inference/      # Inference engine (Phase 3)
-├── formatting/     # Response formatting with quotes
-├── api/            # FastAPI endpoints
-└── monitoring/     # Metrics and logging
-
-tests/
-├── unit/           # Unit tests (>90% coverage)
-├── integration/    # End-to-end tests
-├── contract/       # API contract tests
-├── performance/    # Speed and memory benchmarks
-└── fixtures/       # Test data and scenarios
+├── corpus/        # .srt parsing, episode metadata, chunking
+├── store.py       # SQLite: chunks, FTS5 keyword index, embeddings
+├── ingest.py      # subtitle folder -> store
+├── ollama.py      # tiny Ollama HTTP client (standard library only)
+├── retrieval.py   # indexing + hybrid keyword/vector search
+├── answer.py      # Holly's prompt, answers, source formatting
+├── cli.py         # python -m reddwarf ...
+├── quotes/        # a few verified classic quotes for BOOKENDS=1
+└── config/        # settings + defaults.yaml
+common/mk/         # the Makefile, split by topic (included from ./makefile)
 ```
 
-## 📚 Documentation
+Design and plan: [`docs/superpowers/specs/2026-12-10-local-rag-design.md`](docs/superpowers/specs/2026-12-10-local-rag-design.md),
+[`docs/superpowers/plans/2026-12-10-local-rag-rebuild.md`](docs/superpowers/plans/2026-12-10-local-rag-rebuild.md).
 
-- [Quick Start Guide](specs/001-reddwarf-llm/quickstart.md)
-- [API Reference](specs/001-reddwarf-llm/contracts/openapi.yaml)
-- [Task Breakdown](specs/001-reddwarf-llm/tasks.md)
-- [Research & Decisions](specs/001-reddwarf-llm/research.md)
+## Troubleshooting
 
-## 🧪 Testing
+- **"Can't reach Ollama"**: start it with `ollama serve` (or `brew services start ollama`).
+- **"Ollama doesn't have the model"**: `make models` (or `ollama pull <model>`).
+- **"No dialogue in data/reddwarf.db yet"**: `make data ingest`.
+- **"No search index"**: `make index` (needed again after changing the embedding model).
+- **Devcontainer**: Ollama runs on the host; the container points at it through
+  `OLLAMA_HOST=http://host.docker.internal:11434`.
 
-```bash
-# Run all tests with coverage
-make -f Makefile.reddwarf test
+## Data and attribution
 
-# Run specific test suites
-make -f Makefile.reddwarf test-unit
-make -f Makefile.reddwarf test-integration
-make -f Makefile.reddwarf test-contract
-make -f Makefile.reddwarf test-performance
+The dialogue comes from **[science-room/reddwarfsubs](https://github.com/science-room/reddwarfsubs)**,
+a collection of complete, word-for-word subtitles for every episode. Its README credits
+the original collection, [cappsyco/reddwarfsubs](https://github.com/cappsyco/reddwarfsubs),
+created to power [The Smega-Drive](https://smegadrive.ganymede.tv). Thanks to everyone
+who transcribed and corrected them. Corrections to the subtitles belong upstream.
 
-# Type checking and linting
-make -f Makefile.reddwarf lint
+The subtitles are downloaded by `make data` for local use and are not included in this
+repository. *Red Dwarf* is © Grant Naylor Productions; this is an unofficial fan
+project for fun and learning.
 
-# Code formatting
-make -f Makefile.reddwarf format
-```
+## License
 
-## 🔧 Configuration
-
-Settings can be configured via `src/reddwarf/config/defaults.yaml` or environment variables:
-
-```bash
-export REDDWARF_MODEL_ID="microsoft/phi-2"
-export REDDWARF_QUANTIZATION="8bit"
-export REDDWARF_DEVICE="cuda"
-export REDDWARF_MAX_MEMORY_MB=8000
-```
-
-## 🤝 Contributing
-
-This is a fan project for entertainment and learning. Contributions welcome!
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/smeghead-feature`)
-3. Write tests for your changes
-4. Ensure `make -f Makefile.reddwarf lint` and `make -f Makefile.reddwarf test` pass
-5. Submit a pull request
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for details (coming soon).
-
-## 📝 License
-
-DBAD (Don't Be A Dick) License - See [LICENSE](LICENSE)
-
-## 🙏 Acknowledgments
-
-- Red Dwarf subtitle database from [reddwarfsubs](https://github.com/???/reddwarfsubs)
-- Built with [FastAPI](https://fastapi.tiangolo.com/), [PyTorch](https://pytorch.org/), and [Transformers](https://huggingface.co/transformers/)
-- Inspired by the genius of Grant Naylor Productions
-
-## ⚠️ Disclaimer
-
-This is a fan project for entertainment and educational purposes. Red Dwarf is owned by Grant Naylor Productions. If Holly starts giving you serious life advice, you've configured something wrong. Or maybe you just need to reboot with an IQ increase.
-
-**Remember**: This is a community project for entertainment. Have fun, write clean code, and may your curry always be vindaloo! 🚀
-
----
-
-*"What a guy!"* - Everyone who uses this project (hopefully)
+DBAD (Don't Be A Dick) — see [LICENSE](LICENSE).

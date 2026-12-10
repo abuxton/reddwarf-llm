@@ -30,6 +30,7 @@ def test_defaults_load() -> None:
     assert settings.ollama.embed_model == "nomic-embed-text"
     assert settings.ollama.host == "http://localhost:11434"
     assert settings.retrieval.k == 6
+    assert settings.ollama.temperature == 0.4
     assert settings.paths.subs_dir == "data/reddwarfsubs"
     assert settings.paths.db_path == "data/reddwarf.db"
 

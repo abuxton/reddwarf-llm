@@ -69,3 +69,28 @@ def test_format_answer_bookends() -> None:
     lines = format_answer(Answer("Hello.", SOURCES), bookends=(opening, closing)).splitlines()
     assert lines[0] == "“Everybody's dead, Dave.” — Holly"
     assert lines[-1] == "“Smoke me a kipper.” — Ace Rimmer"
+
+
+def test_answerer_orders_sources_in_story_order() -> None:
+    ep2 = Episode(series=2, series_label="Series II", number=1, title="Kryten")
+    later = StoredChunk(3, Chunk(ep2, 1_000, 2_000, "later episode"))
+    end_of_ep1 = StoredChunk(2, Chunk(EP, 90_000, 95_000, "end of episode one"))
+    start_of_ep1 = StoredChunk(1, Chunk(EP, 5_000, 9_000, "start of episode one"))
+
+    class FixedRetriever:
+        def search(self, query: str, k: int = 6) -> list[StoredChunk]:
+            return [later, end_of_ep1, start_of_ep1]
+
+    chat = FakeChat()
+    answer = Answerer(FixedRetriever(), chat, "m").ask("q")  # type: ignore[arg-type]
+
+    assert [s.id for s in answer.sources] == [1, 2, 3]
+    user = chat.chat_calls[0][1][-1]["content"]
+    assert user.index("[1] Series I") < user.index("start of episode one")
+    assert user.index("start of episode one") < user.index("[3] Series II")
+
+
+def test_system_prompt_asks_to_combine_excerpts() -> None:
+    prompt = HOLLY_SYSTEM_PROMPT.lower()
+    assert "story order" in prompt
+    assert "piece the story together" in prompt

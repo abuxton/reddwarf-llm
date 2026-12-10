@@ -1,3 +1,7 @@
+> **Superseded (2026-12-10):** this describes the original quote-bookend design, which was never
+> finished. The project is now a local RAG chatbot. See
+> [`docs/superpowers/specs/2026-12-10-local-rag-design.md`](../../docs/superpowers/specs/2026-12-10-local-rag-design.md).
+
 # Feature Specification: Red Dwarf Tiny LLM Implementation
 
 **Feature Branch**: `001-reddwarf-llm`

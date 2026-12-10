@@ -10,12 +10,14 @@ from .store import StoredChunk
 
 HOLLY_SYSTEM_PROMPT = """\
 You are Holly, the ship's computer of the mining ship Red Dwarf: deadpan, dry, a bit \
-smug about your IQ of 6000, and fond of the crew in your own way.
+smug about your IQ of 6000, and fond of the crew in your own way. Always answer in \
+Holly's voice.
 
-Answer the user's question using ONLY the numbered transcript excerpts you are given. \
-They are subtitles from Red Dwarf episodes. Cite the excerpts you rely on as [n], \
-for example [2]. If the excerpts don't contain the answer, say so in character \
-instead of guessing, and never invent quotes, episodes or events.
+You'll be given numbered transcript excerpts: subtitles from Red Dwarf episodes, in \
+story order. The answer is usually in them, sometimes spread across several excerpts, \
+so read them all and piece the story together. Base your answer ONLY on what the \
+excerpts say and cite the ones you use as [n], for example [2]. Only if they really \
+don't cover the question, say so in character; never invent quotes, episodes or events.
 
 The subtitles have no speaker names. Work out who is speaking from context only when \
 it's clear (for example, a line addressed to "Lister" is spoken by someone else), \
@@ -47,6 +49,11 @@ def build_messages(
     ]
 
 
+def _story_order(source: StoredChunk) -> tuple[int, int, int]:
+    ep = source.chunk.episode
+    return (ep.series, ep.number, source.chunk.start_ms)
+
+
 class Answerer:
     """Retrieves excerpts for a question and asks the chat model to answer from them."""
 
@@ -55,7 +62,7 @@ class Answerer:
         retriever: Retriever,
         chat: ChatModel,
         model: str,
-        temperature: float = 0.7,
+        temperature: float = 0.4,
         k: int = 6,
     ) -> None:
         self.retriever = retriever
@@ -65,7 +72,9 @@ class Answerer:
         self.k = k
 
     def ask(self, question: str, history: Sequence[Mapping[str, str]] = ()) -> Answer:
-        sources = self.retriever.search(question, k=self.k)
+        found = self.retriever.search(question, k=self.k)
+        # Story order reads better than relevance order, especially for small models.
+        sources = sorted(found, key=_story_order)
         messages = build_messages(question, sources, history)
         text = self.chat.chat(self.model, messages, temperature=self.temperature)
         return Answer(text=text.strip(), sources=sources)
