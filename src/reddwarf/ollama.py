@@ -21,7 +21,12 @@ class Embedder(Protocol):
 
 class ChatModel(Protocol):
     def chat(
-        self, model: str, messages: Sequence[Mapping[str, str]], *, temperature: float
+        self,
+        model: str,
+        messages: Sequence[Mapping[str, str]],
+        *,
+        temperature: float,
+        think: bool | None = None,
     ) -> str: ...
 
 
@@ -47,13 +52,22 @@ class OllamaClient:
         except (KeyError, TypeError) as exc:
             raise OllamaError(f"Unexpected response from Ollama /api/embed: {body!r}") from exc
 
-    def chat(self, model: str, messages: Sequence[Mapping[str, str]], *, temperature: float) -> str:
-        payload = {
+    def chat(
+        self,
+        model: str,
+        messages: Sequence[Mapping[str, str]],
+        *,
+        temperature: float,
+        think: bool | None = None,
+    ) -> str:
+        payload: dict[str, Any] = {
             "model": model,
             "messages": [dict(m) for m in messages],
             "stream": False,
             "options": {"temperature": temperature},
         }
+        if think is not None:
+            payload["think"] = think
         body = self._request("POST", "/api/chat", payload, model)
         try:
             return str(body["message"]["content"])

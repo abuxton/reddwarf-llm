@@ -130,3 +130,12 @@ def test_cli_reports_invalid_setting(
     err = capsys.readouterr().err
     assert "retrieval.k" in err
     assert "Traceback" not in err
+
+
+def test_cli_ask_passes_think_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeOllama()
+    main(["ingest"])
+    main(["index"], client_factory=_factory(fake))
+    monkeypatch.setenv("REDDWARF_THINK", "false")
+    assert main(["ask", "curry?"], client_factory=_factory(fake)) == 0
+    assert fake.think_flags == [False]

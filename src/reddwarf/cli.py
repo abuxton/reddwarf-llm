@@ -112,6 +112,7 @@ def _answerer(settings: Settings, store: Store, client: OllamaLike) -> Answerer:
         settings.ollama.chat_model,
         temperature=settings.ollama.temperature,
         k=settings.retrieval.k,
+        think=settings.ollama.think,
     )
 
 

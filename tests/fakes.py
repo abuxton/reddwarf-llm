@@ -28,7 +28,16 @@ class FakeChat:
     def __init__(self, reply: str = "Holly here.") -> None:
         self.reply = reply
         self.chat_calls: list[tuple[str, list[dict[str, str]], float]] = []
+        self.think_flags: list[bool | None] = []
 
-    def chat(self, model: str, messages: Sequence[Mapping[str, str]], *, temperature: float) -> str:
+    def chat(
+        self,
+        model: str,
+        messages: Sequence[Mapping[str, str]],
+        *,
+        temperature: float,
+        think: bool | None = None,
+    ) -> str:
+        self.think_flags.append(think)
         self.chat_calls.append((model, [dict(m) for m in messages], temperature))
         return self.reply

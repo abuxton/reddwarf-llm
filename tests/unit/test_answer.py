@@ -94,3 +94,34 @@ def test_system_prompt_asks_to_combine_excerpts() -> None:
     prompt = HOLLY_SYSTEM_PROMPT.lower()
     assert "story order" in prompt
     assert "piece the story together" in prompt
+
+
+def test_answerer_passes_think_flag() -> None:
+    store = Store(":memory:")
+    store.add_chunks([s.chunk for s in SOURCES])
+    embedder, chat = FakeEmbedder(), FakeChat()
+    build_index(store, embedder, "e")
+    Answerer(Retriever(store, embedder, "e"), chat, "m", think=False).ask("soup")
+    assert chat.think_flags == [False]
+
+
+def _answer_with_reply(reply: str) -> str:
+    store = Store(":memory:")
+    store.add_chunks([s.chunk for s in SOURCES])
+    embedder = FakeEmbedder()
+    build_index(store, embedder, "e")
+    return Answerer(Retriever(store, embedder, "e"), FakeChat(reply), "m").ask("soup").text
+
+
+def test_answer_strips_leaked_reasoning() -> None:
+    # qwen3 with think=false can still emit its reasoning, closed by a bare </think>.
+    leaked = "Hmm, the user asks about soup.\nLet me check [1].\n</think>\nIt was served cold [1]."
+    assert _answer_with_reply(leaked) == "It was served cold [1]."
+
+
+def test_answer_strips_think_block() -> None:
+    assert _answer_with_reply("<think>\nreasoning\n</think>\n\nCold soup [1].") == "Cold soup [1]."
+
+
+def test_answer_without_reasoning_unchanged() -> None:
+    assert _answer_with_reply("  Plain answer [2].  ") == "Plain answer [2]."

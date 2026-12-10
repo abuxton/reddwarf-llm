@@ -119,3 +119,11 @@ def test_malformed_response(fake: FakeOllama) -> None:
     fake.responses["/api/embed"] = (200, {"unexpected": True})
     with pytest.raises(OllamaError, match="Unexpected response"):
         OllamaClient(fake.url).embed("m", ["x"])
+
+
+def test_chat_sends_think_flag(fake: FakeOllama) -> None:
+    fake.responses["/api/chat"] = (200, {"message": {"role": "assistant", "content": "ok"}})
+    OllamaClient(fake.url).chat(
+        "qwen3", [{"role": "user", "content": "hi"}], temperature=0.4, think=False
+    )
+    assert fake.requests[0][2]["think"] is False

@@ -27,6 +27,14 @@ The default chat model is `qwen2.5:7b` (about 4.7 GB, comfortable on a 16 GB+ Ma
 smaller machine, use the lighter `llama3.2:3b` (about 2 GB). It's quicker, but muddles more
 details: `make models ask CHAT_MODEL=llama3.2:3b Q="..."`.
 
+Tested on a 32 GB Apple Silicon Mac with the same four questions:
+
+| Model | Size | Typical answer time | Notes |
+|---|---|---|---|
+| `llama3.2:3b` | 2 GB | ~5 s | Fast; often misreads the excerpts |
+| `qwen2.5:7b` (default) | 4.7 GB | 4–7 s | Good balance; still muddles some details |
+| `qwen3:30b-a3b` | 18 GB | 15–80 s | Most precise on detail, but slow, and can be misled by alternate-universe episodes |
+
 ## How it works
 
 1. **`make data`** fetches every episode's subtitles from
@@ -91,6 +99,7 @@ Set these in your shell, on the `make` command line, or in a `.env` file at the 
 | `REDDWARF_EMBED_MODEL` (or `EMBED_MODEL`) | `nomic-embed-text` | Ollama embedding model. Changing it needs `make index` again. |
 | `OLLAMA_HOST` | `http://localhost:11434` | Where Ollama is listening |
 | `REDDWARF_K` | `6` | Excerpts given to the model per question |
+| `REDDWARF_THINK` | *(model default)* | `false` asks thinking models (e.g. `qwen3`) to skip their reasoning step. Not every model honours it; any reasoning that leaks into the reply is stripped. |
 | `REDDWARF_TEMPERATURE` | `0.4` | Model creativity, 0–2 (lower sticks closer to the dialogue) |
 | `REDDWARF_SUBS_DIR` | `data/reddwarfsubs` | Subtitle folder |
 | `REDDWARF_DB_PATH` | `data/reddwarf.db` | SQLite database |

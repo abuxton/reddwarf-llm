@@ -15,6 +15,7 @@ ENV_VARS = [
     "REDDWARF_K",
     "REDDWARF_SUBS_DIR",
     "REDDWARF_DB_PATH",
+    "REDDWARF_THINK",
 ]
 
 
@@ -73,3 +74,13 @@ def test_ollama_host_normalised() -> None:
     assert normalise_host("http://h:1/") == "http://h:1"
     assert normalise_host("https://ollama.local") == "https://ollama.local"
     assert normalise_host("myhost") == "http://myhost:11434"
+
+
+def test_think_defaults_to_model_choice() -> None:
+    assert load_settings().ollama.think is None
+
+
+@pytest.mark.parametrize(("value", "expected"), [("false", False), ("0", False), ("true", True)])
+def test_think_env_override(monkeypatch: pytest.MonkeyPatch, value: str, expected: bool) -> None:
+    monkeypatch.setenv("REDDWARF_THINK", value)
+    assert load_settings().ollama.think is expected

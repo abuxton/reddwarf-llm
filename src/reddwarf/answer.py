@@ -49,6 +49,12 @@ def build_messages(
     ]
 
 
+def _strip_reasoning(text: str) -> str:
+    """Drop a thinking model's reasoning if it leaked into the reply (anything up to </think>)."""
+    _, marker, answer = text.rpartition("</think>")
+    return (answer if marker else text).strip()
+
+
 def _story_order(source: StoredChunk) -> tuple[int, int, int]:
     ep = source.chunk.episode
     return (ep.series, ep.number, source.chunk.start_ms)
@@ -64,20 +70,22 @@ class Answerer:
         model: str,
         temperature: float = 0.4,
         k: int = 6,
+        think: bool | None = None,
     ) -> None:
         self.retriever = retriever
         self.chat = chat
         self.model = model
         self.temperature = temperature
         self.k = k
+        self.think = think
 
     def ask(self, question: str, history: Sequence[Mapping[str, str]] = ()) -> Answer:
         found = self.retriever.search(question, k=self.k)
         # Story order reads better than relevance order, especially for small models.
         sources = sorted(found, key=_story_order)
         messages = build_messages(question, sources, history)
-        text = self.chat.chat(self.model, messages, temperature=self.temperature)
-        return Answer(text=text.strip(), sources=sources)
+        text = self.chat.chat(self.model, messages, temperature=self.temperature, think=self.think)
+        return Answer(text=_strip_reasoning(text), sources=sources)
 
 
 def _quote_line(quote: Quote) -> str:

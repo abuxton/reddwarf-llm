@@ -24,6 +24,9 @@ class OllamaSettings(BaseModel):
     embed_model: str = "nomic-embed-text"
     temperature: float = Field(default=0.4, ge=0.0, le=2.0)
     timeout_seconds: float = Field(default=120.0, gt=0)
+    # Thinking models (e.g. qwen3) reason before answering. None = the model's default;
+    # False answers much faster. Leave None for models without a thinking mode.
+    think: bool | None = None
 
 
 class RetrievalSettings(BaseModel):
@@ -63,6 +66,7 @@ _ENV_OVERRIDES: dict[str, tuple[str, str]] = {
     "REDDWARF_CHAT_MODEL": ("ollama", "chat_model"),
     "REDDWARF_EMBED_MODEL": ("ollama", "embed_model"),
     "REDDWARF_TEMPERATURE": ("ollama", "temperature"),
+    "REDDWARF_THINK": ("ollama", "think"),
     "REDDWARF_K": ("retrieval", "k"),
     "REDDWARF_SUBS_DIR": ("paths", "subs_dir"),
     "REDDWARF_DB_PATH": ("paths", "db_path"),
