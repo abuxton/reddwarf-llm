@@ -86,3 +86,6 @@ logs/
 # Project specific
 data/
 !data/.gitkeep
+
+# Agent scratch
+.superpowers/

@@ -1,3 +1,7 @@
+> **Superseded (2026-12-10):** this describes the original quote-bookend design, which was never
+> finished. The project is now a local RAG chatbot. See
+> [`docs/superpowers/specs/2026-12-10-local-rag-design.md`](docs/superpowers/specs/2026-12-10-local-rag-design.md).
+
 # Red Dwarf LLM - Implementation Progress
 
 **Date**: 2025-12-23

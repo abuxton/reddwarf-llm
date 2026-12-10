@@ -1,142 +1,117 @@
-# https://github.com/krisnova/Makefile/blob/main/Makefile
-# GitHub Specify: https://github.com/specify/specify
+# Red Dwarf LLM: environment, quality and run targets.
+# Every target works from the repo root without activating a virtualenv.
 
--include .env
+PYTHON_VERSION ?= 3.12
+VENV_DIR       := .venv
+PY             := $(VENV_DIR)/bin/python
+STAMP          := $(VENV_DIR)/.installed
+UV             := $(shell command -v uv 2>/dev/null)
+RD             := $(PY) -m reddwarf
 
-REPO_TOP=$(shell git rev-parse --show-toplevel)
-MK_DIR=${REPO_TOP}/common/mk
+# Models and data (override on the command line, in .env, or via REDDWARF_* env vars).
+CHAT_MODEL     ?= $(or $(REDDWARF_CHAT_MODEL),qwen2.5:7b)
+EMBED_MODEL    ?= $(or $(REDDWARF_EMBED_MODEL),nomic-embed-text)
+SUBS_DIR       ?= $(or $(REDDWARF_SUBS_DIR),data/reddwarfsubs)
+SUBS_REPO      ?= https://github.com/science-room/reddwarfsubs.git
+export REDDWARF_CHAT_MODEL  := $(CHAT_MODEL)
+export REDDWARF_EMBED_MODEL := $(EMBED_MODEL)
+export REDDWARF_SUBS_DIR    := $(SUBS_DIR)
+# BOOKENDS=1 (or yes/true) wraps answers in quotes; anything else, including 0, doesn't.
+BOOKENDS_FLAG   = $(if $(filter 1 yes true YES TRUE True,$(BOOKENDS)),--bookends)
+# The question for `make ask` reaches the CLI through the environment, never the shell line.
+export Q
 
-.PHONY: help-reddwarf setup venv test lint format run docker-build docker-run download-models clean
+.PHONY: install test lint format clean distclean pre-commit-install pre-commit-run
+.PHONY: setup ollama-check models data ingest index ask chat stats _require-q
 
-setup:  ## Initial setup - Install deps, download models, prep environment
-	@echo "═══════════════════════════════════════════════════════════════"
-	@echo "  🚀 Red Dwarf Tiny LLM - Initial Setup"
-	@echo "  \"I'm going to eat you, little fishy...\""
-	@echo "═══════════════════════════════════════════════════════════════"
-	@echo ""
-	@echo "🐍 Step 0: Checking for virtual environment..."
-	@if [ -z "$$VIRTUAL_ENV" ]; then \
-		echo "⚠️  No virtual environment detected!"; \
-		echo "   Please create and activate a venv first:"; \
-		echo "   python3 -m venv .venv"; \
-		echo "   source .venv/bin/activate"; \
-		echo "   Then run 'make setup' again"; \
-		exit 1; \
-	fi
-	@echo "✅ Virtual environment active: $$VIRTUAL_ENV"
-	@echo ""
-	@echo "📦 Step 1: Installing Python dependencies..."
-	pip install -e '.[dev]'
-	@echo ""
-	@echo "🧠 Step 2: Downloading models from HuggingFace..."
-	@if [ -f scripts/download-models.sh ]; then \
-		bash scripts/download-models.sh; \
+setup: ## Everything: install, fetch subtitles, pull models, ingest, index
+	@$(MAKE) --no-print-directory install
+	@$(MAKE) --no-print-directory data
+	@$(MAKE) --no-print-directory models
+	@$(MAKE) --no-print-directory ingest
+	@$(MAKE) --no-print-directory index
+	@echo
+	@echo "✓ Holly is online. Try:  make ask Q=\"Why does Rimmer hate gazpacho soup?\"   or   make chat"
+
+# Checked over HTTP, so it also works where Ollama runs elsewhere (e.g. a devcontainer).
+ollama-check: $(STAMP) ## Check that Ollama is reachable (at OLLAMA_HOST)
+	@$(RD) check
+
+# Uses the ollama CLI when present (progress bars), otherwise Ollama's HTTP API.
+models: ollama-check ## Pull the chat and embedding models into Ollama
+	@if command -v ollama >/dev/null 2>&1; then \
+		ollama pull $(EMBED_MODEL) && ollama pull $(CHAT_MODEL); \
 	else \
-		echo "⚠️  Model download script not found - skipping for now"; \
+		$(RD) pull $(EMBED_MODEL) $(CHAT_MODEL); \
 	fi
-	@echo ""
-	@echo "🪝 Step 3: Installing pre-commit hooks (optional)..."
-	@if command -v pre-commit >/dev/null 2>&1; then \
-		pre-commit install; \
+
+data: ## Fetch (or update) the Red Dwarf subtitles from science-room/reddwarfsubs
+	@if [ -d "$(SUBS_DIR)/.git" ]; then \
+		git -C "$(SUBS_DIR)" pull --ff-only -q; \
+	elif [ -d "$(SUBS_DIR)" ] && [ -n "$$(ls -A "$(SUBS_DIR)")" ]; then \
+		echo "✓ Using the subtitles already in $(SUBS_DIR) (not a git checkout, so not updated)"; \
+		exit 0; \
 	else \
-		echo "⚠️  pre-commit not available - skipping hooks"; \
+		mkdir -p "$(dir $(SUBS_DIR))" && git clone --depth 1 -q $(SUBS_REPO) "$(SUBS_DIR)"; \
+	fi; \
+	echo "✓ Subtitles in $(SUBS_DIR) (from $(SUBS_REPO))"
+
+ingest: $(STAMP) ## Load the subtitles into the local SQLite database
+	$(RD) ingest
+
+index: $(STAMP) ollama-check ## Embed the dialogue so it can be searched
+	$(RD) index
+
+_require-q:
+	@[ -n "$$Q" ] || { echo 'Usage: make ask Q="Why does Rimmer hate gazpacho soup?"  [BOOKENDS=1]'; exit 2; }
+
+ask: _require-q $(STAMP) ollama-check ## Ask Holly one question: make ask Q="..." [BOOKENDS=1]
+	@$(RD) ask "$$Q" $(BOOKENDS_FLAG)
+
+chat: $(STAMP) ollama-check ## Talk to Holly interactively [BOOKENDS=1]
+	@$(RD) chat $(BOOKENDS_FLAG)
+
+stats: $(STAMP) ## Show what's in the database
+	@$(RD) stats
+
+install: $(STAMP) ## Create .venv (Python 3.12) and install the package + dev tools
+
+$(STAMP): pyproject.toml
+	@if [ -x "$(PY)" ] && [ "$$($(PY) -c 'import sys; print("%d.%d" % sys.version_info[:2])')" != "$(PYTHON_VERSION)" ]; then \
+		echo "⚠ $(VENV_DIR) is not Python $(PYTHON_VERSION); recreating it"; rm -rf ./$(VENV_DIR); \
 	fi
-	@echo ""
-	@echo "✅ Setup complete! Ready to run:"
-	@echo "   - 'make test' to run tests"
-	@echo "   - 'make run' to start the FastAPI server"
-	@echo "   - 'make help-reddwarf' for all available commands"
-	@echo ""
+ifdef UV
+	@[ -x "$(PY)" ] || uv venv -q -p $(PYTHON_VERSION) $(VENV_DIR)
+	uv pip install -q -p $(PY) -e '.[dev]'
+else
+	@command -v python$(PYTHON_VERSION) >/dev/null 2>&1 || { echo "✗ Need uv (brew install uv) or python$(PYTHON_VERSION) on PATH"; exit 1; }
+	@[ -x "$(PY)" ] || python$(PYTHON_VERSION) -m venv $(VENV_DIR)
+	$(PY) -m pip install -q -e '.[dev]'
+endif
+	@touch $@
+	@echo "✓ Environment ready ($(VENV_DIR))"
 
-venv:  ## Create virtual environment
-	@echo "🐍 Creating virtual environment..."
-	python3 -m venv .venv
-	@echo "✅ Virtual environment created!"
-	@echo "   Activate it with: source .venv/bin/activate"
-	@echo "   Then run: make setup"
+test: $(STAMP) ## Run the test suite with coverage
+	$(PY) -m pytest
 
-help-reddwarf:  ## Show this help message - Red Dwarf style!
-	@echo "═══════════════════════════════════════════════════════════════"
-	@echo "  Red Dwarf Tiny LLM - Available Commands"
-	@echo "  \"Everybody's dead, Dave. Everybody's dead, Dave.\""
-	@echo "═══════════════════════════════════════════════════════════════"
-# 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(firstword $(MK_DIR)/reddwarf.mk) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[32m%-30s\033[0m %s\n", $$1, $$2}'
-	@echo ""
+lint: $(STAMP) ## Lint (ruff) and type-check (mypy --strict) — channel your inner Rimmer
+	$(PY) -m ruff check src tests scripts
+	$(PY) -m mypy src
 
-test:  ## Run tests with coverage (Holly's IQ test equivalent)
-	@echo "🚀 Running tests - hoping for better than IQ 6000..."
-	pytest --cov=src/reddwarf --cov-report=html --cov-report=term-missing tests/
+format: $(STAMP) ## Format code with black and isort — make it prettier than Cat
+	$(PY) -m black src tests scripts
+	$(PY) -m isort src tests scripts
 
-test-unit:  ## Run only unit tests
-	@echo "🧪 Running unit tests..."
-	pytest tests/unit/
+clean: ## Remove caches and build artifacts (keeps .venv and data/)
+	rm -rf ./.pytest_cache ./.mypy_cache ./.ruff_cache ./htmlcov ./.coverage ./dist ./build ./src/*.egg-info
+	find ./src ./tests ./scripts -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
+	@echo "✓ Clean as Lister's laundry (which is... not very clean)"
 
-test-integration:  ## Run only integration tests
-	@echo "🔗 Running integration tests..."
-	pytest tests/integration/
+distclean: clean ## Also remove .venv and data/ (subtitles + database)
+	rm -rf ./$(VENV_DIR) ./data
 
-test-contract:  ## Run only contract tests
-	@echo "📋 Running contract tests..."
-	pytest tests/contract/
+pre-commit-install: $(STAMP) ## Install pre-commit hooks
+	$(VENV_DIR)/bin/pre-commit install
 
-test-performance:  ## Run only performance tests
-	@echo "⚡ Running performance tests..."
-	pytest tests/performance/
-
-lint:  ## Run linters (mypy, ruff) - Channel your inner Rimmer
-	@echo "🔍 Running type checking with mypy..."
-	mypy src/ tests/
-	@echo "🔍 Running linter with ruff..."
-	ruff check src/ tests/
-
-format:  ## Format code (black, isort) - Make it prettier than Cat
-	@echo "💅 Formatting code with black..."
-	black src/ tests/ scripts/
-	@echo "📦 Sorting imports with isort..."
-	isort src/ tests/ scripts/
-
-run:  ## Run FastAPI server locally - Fire up Holly's brain!
-	@echo "🚀 Starting Red Dwarf LLM server..."
-	@echo "   API docs at: http://localhost:8000/docs"
-	uvicorn reddwarf.api.main:app --reload --host 0.0.0.0 --port 8000
-
-docker-build:  ## Build Docker image - Construct the mining ship
-	@echo "🐋 Building Docker image..."
-	docker build -f docker/Dockerfile -t reddwarf-llm:latest .
-
-docker-run:  ## Run Docker container - Launch into deep space!
-	@echo "🚀 Launching Red Dwarf container..."
-	docker-compose -f docker/docker-compose.yml up
-
-download-models:  ## Download models from HuggingFace - Fetch Holly's brain!
-	@echo "🧠 Downloading models from HuggingFace..."
-	@if [ -f scripts/download-models.sh ]; then \
-		bash scripts/download-models.sh; \
-	else \
-		echo "❌ scripts/download-models.sh not found - creating it first..."; \
-		echo "Run this makefile target again after quote extraction is complete."; \
-	fi
-
-clean:  ## Clean cache and build artifacts - Smeg it all!
-	@echo "🧹 Cleaning cache and build artifacts..."
-	rm -rf .pytest_cache/ .mypy_cache/ .ruff_cache/ htmlcov/ dist/ build/ src/*.egg-info
-	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
-	find . -type f -name "*.pyc" -delete
-	@echo "✨ Clean as Lister's laundry (which is... not very clean)"
-
-install:  ## Install package in editable mode with dev dependencies
-	@echo "📦 Installing Red Dwarf LLM in editable mode..."
-	pip install -e '.[dev]'
-
-install-prod:  ## Install package in production mode (no dev dependencies)
-	@echo "📦 Installing Red Dwarf LLM (production)..."
-	pip install -e .
-
-pre-commit-install:  ## Install pre-commit hooks
-	@echo "🪝 Installing pre-commit hooks..."
-	pre-commit install
-
-pre-commit-run:  ## Run pre-commit hooks on all files
-	@echo "🪝 Running pre-commit hooks..."
-	pre-commit run --all-files
+pre-commit-run: $(STAMP) ## Run pre-commit hooks on all files
+	$(VENV_DIR)/bin/pre-commit run --all-files

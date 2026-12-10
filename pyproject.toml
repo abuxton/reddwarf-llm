@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "reddwarf-llm"
 version = "0.1.0"
-description = "Tiny LLM with Red Dwarf quote bookending - Because Holly's IQ is declining but yours doesn't have to"
+description = "A fully local Red Dwarf chatbot: answers as Holly from the show's own dialogue"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "DBAD (Don't Be A Dick)"}
@@ -20,29 +20,31 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
 ]
 dependencies = [
-    "torch>=2.0.0",
-    "transformers>=4.35.0",
-    "fastapi>=0.104.0",
     "pydantic>=2.5.0",
-    "bitsandbytes>=0.41.0",
-    "uvicorn[standard]>=0.24.0",
     "pyyaml>=6.0",
-    "psutil>=5.9.0",
+    "numpy>=1.26",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=7.4.0",
     "pytest-cov>=4.1.0",
-    "pytest-asyncio>=0.21.0",
     "mypy>=1.7.0",
     "black>=23.11.0",
     "isort>=5.12.0",
     "ruff>=0.1.6",
     "pre-commit>=3.5.0",
     "types-pyyaml>=6.0.0",
-    "types-psutil>=5.9.0",
 ]
+
+[project.scripts]
+reddwarf = "reddwarf.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+reddwarf = ["py.typed", "config/*.yaml", "quotes/*.json"]
 
 [tool.black]
 line-length = 100
@@ -62,15 +64,16 @@ exclude = ["tests/fixtures/", "data/"]
 
 [tool.ruff]
 line-length = 100
-select = ["E", "F", "I", "N", "W", "UP"]
 target-version = "py310"
 exclude = ["data/", "tests/fixtures/"]
 
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP"]
+
 [tool.pytest.ini_options]
 minversion = "7.0"
-addopts = "-ra -q --strict-markers --cov=src/reddwarf --cov-report=html --cov-report=term-missing"
+addopts = "-ra -q --strict-markers --cov=reddwarf --cov-report=term-missing"
 testpaths = ["tests"]
-asyncio_mode = "auto"
 markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
     "integration: marks tests as integration tests",
@@ -79,7 +82,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["src/reddwarf"]
+source = ["reddwarf"]
 omit = ["tests/*", "scripts/*"]
 
 [tool.coverage.report]

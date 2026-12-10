@@ -1,10 +1,6 @@
 # https://github.com/krisnova/Makefile/blob/main/Makefile
 # GitHub Specify: https://github.com/specify/specify
 
--include .env
-
-REPO_TOP=$(shell git rev-parse --show-toplevel)
-MK_DIR=${REPO_TOP}/common/mk
 # Specify binary check
 SPECIFY_BIN := $(shell command -v specify 2> /dev/null)
 
@@ -112,7 +108,8 @@ specify-version: specify-installed  ## Display Specify version and system inform
 
 # Clean Specify generated files (common patterns)
 .PHONY: specify-clean
-specify-clean:  ## Clean Specify generated files
+specify-clean:  ## Delete .specify/ (tracked!) - requires CONFIRM=yes
+	@if [ "$(CONFIRM)" != "yes" ]; then echo "Refusing: this deletes the tracked .specify/ directory. Re-run with CONFIRM=yes"; exit 1; fi
 	@echo "Cleaning Specify generated files..."
 	@if [ -d ".specify" ]; then \
 		echo "Removing .specify directory..."; \
@@ -128,7 +125,8 @@ specify-clean:  ## Clean Specify generated files
 
 # Clean all including config
 .PHONY: specify-clean-all
-specify-clean-all:  ## Clean all Specify files including configuration
+specify-clean-all:  ## Delete .specify/ and specify.yaml - requires CONFIRM=yes
+	@if [ "$(CONFIRM)" != "yes" ]; then echo "Refusing: this deletes the tracked .specify/ directory. Re-run with CONFIRM=yes"; exit 1; fi
 	@echo "Cleaning all Specify files..."
 	@rm -rf .specify
 	@rm -f specify.yaml specify.yml
@@ -149,8 +147,3 @@ specify-info: specify-installed  ## Show Specify installation information
 	@command -v specify
 	@echo ""
 	@specify version
-
-# print help for specify targets in this file
-.PHONY: help-specify
-help-specify:  ## Show help messages for make targets in ${MK_DIR}/specify.mk
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(firstword $(MK_DIR)/specify.mk) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[32m%-30s\033[0m %s\n", $$1, $$2}'

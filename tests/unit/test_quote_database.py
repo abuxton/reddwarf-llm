@@ -1,7 +1,6 @@
 """Unit tests for quote database."""
 
 import json
-import pytest
 from pathlib import Path
 
 from reddwarf.quotes.database import Quote, QuoteDatabase, Session
@@ -9,13 +8,7 @@ from reddwarf.quotes.database import Quote, QuoteDatabase, Session
 
 def test_quote_creation() -> None:
     """Test creating a Quote object."""
-    quote = Quote(
-        id=1,
-        text="Test quote",
-        character="Lister",
-        episode="Test Episode",
-        season=1
-    )
+    quote = Quote(id=1, text="Test quote", character="Lister", episode="Test Episode", season=1)
 
     assert quote.id == 1
     assert quote.text == "Test quote"
@@ -33,13 +26,7 @@ def test_quote_to_dict() -> None:
 
 def test_quote_from_dict() -> None:
     """Test Quote deserialization."""
-    data = {
-        "id": 1,
-        "text": "Test",
-        "character": "Lister",
-        "episode": "Ep",
-        "season": 1
-    }
+    data = {"id": 1, "text": "Test", "character": "Lister", "episode": "Ep", "season": 1}
     quote = Quote.from_dict(data)
 
     assert quote.id == 1
@@ -91,9 +78,9 @@ def test_quote_database_validate_success(test_quotes: list[Quote]) -> None:
 
 def test_quote_database_validate_too_few() -> None:
     """Test validation fails with too few quotes."""
-    db = QuoteDatabase(quotes=[
-        Quote(id=1, text="Only quote", character="Test", episode="Test", season=1)
-    ])
+    db = QuoteDatabase(
+        quotes=[Quote(id=1, text="Only quote", character="Test", episode="Test", season=1)]
+    )
     errors = db.validate()
     assert len(errors) > 0
     assert any("at least 10 quotes" in err for err in errors)
@@ -104,7 +91,10 @@ def test_quote_database_validate_duplicate_ids() -> None:
     quotes = [
         Quote(id=1, text="Quote 1", character="Test", episode="Test", season=1),
         Quote(id=1, text="Quote 2", character="Test", episode="Test", season=1),
-    ] + [Quote(id=i, text=f"Quote {i}", character="Test", episode="Test", season=1) for i in range(2, 11)]
+    ] + [
+        Quote(id=i, text=f"Quote {i}", character="Test", episode="Test", season=1)
+        for i in range(2, 11)
+    ]
 
     db = QuoteDatabase(quotes=quotes)
     errors = db.validate()

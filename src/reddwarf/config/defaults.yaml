@@ -1,33 +1,21 @@
-# Red Dwarf LLM Default Configuration
-# Override with environment variables: REDDWARF_*
+# Red Dwarf LLM default configuration.
+# Override with a custom file (--config) or environment variables:
+#   OLLAMA_HOST, REDDWARF_CHAT_MODEL, REDDWARF_EMBED_MODEL, REDDWARF_TEMPERATURE,
+#   REDDWARF_K, REDDWARF_SUBS_DIR, REDDWARF_DB_PATH
 
-model:
-  model_id: "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
-  quantization: "4bit"  # Options: "none", "4bit", "8bit"
-  device: "cuda"  # Options: "cuda", "mps", "cpu" (auto-detected if not specified)
-  max_memory_mb: 8000
-  torch_dtype: "float16"
-  trust_remote_code: false
+ollama:
+  host: "http://localhost:11434"
+  chat_model: "qwen2.5:7b"
+  embed_model: "nomic-embed-text"
+  temperature: 0.4     # lower = sticks closer to the excerpts
+  timeout_seconds: 120
 
-inference:
-  max_tokens: 512
-  temperature: 0.7
-  top_p: 0.9
-  top_k: 50
-  do_sample: true
-  timeout_seconds: 10
+retrieval:
+  k: 6                  # excerpts handed to the model per question
+  chunk_max_chars: 800  # max size of one dialogue chunk
+  chunk_overlap: 2      # subtitle cues repeated between neighbouring chunks
+  scene_gap_ms: 8000    # a silence this long starts a new chunk
 
-api:
-  host: "0.0.0.0"
-  port: 8000
-  log_level: "info"
-  reload: false
-
-cache:
-  transformers_cache: "./data/models"
-  quote_database_path: "src/reddwarf/quotes/quotes.json"
-
-monitoring:
-  enable_metrics: true
-  enable_structured_logs: true
-  log_inference_details: true
+paths:
+  subs_dir: "data/reddwarfsubs"
+  db_path: "data/reddwarf.db"

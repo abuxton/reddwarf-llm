@@ -5,7 +5,8 @@ This script parses .srt subtitle files from the reddwarfsubs repository
 and extracts memorable quotes with character attribution.
 
 Usage:
-    python scripts/extract_quotes.py --subs-dir /path/to/reddwarfsubs --output src/reddwarf/quotes/quotes.json
+    python scripts/extract_quotes.py --subs-dir data/reddwarfsubs \
+        --output src/reddwarf/quotes/quotes.json
 """
 
 import argparse
@@ -153,7 +154,6 @@ def extract_quotes_from_directory(subs_dir: Path) -> list[Quote]:
         List of extracted Quote objects
     """
     quotes: list[Quote] = []
-    quote_id = 1
 
     # Find all season directories
     season_dirs = sorted([d for d in subs_dir.iterdir() if d.is_dir()])
@@ -181,19 +181,9 @@ def extract_quotes_from_directory(subs_dir: Path) -> list[Quote]:
                 character, clean_text = extract_character_from_line(text)
 
                 if not character:
-                    # Try to infer from common patterns
-                    if "lister" in text.lower()[:20]:
-                        character = "Lister"
-                    elif "rimmer" in text.lower()[:20]:
-                        character = "Rimmer"
-                    elif "holly" in text.lower()[:20]:
-                        character = "Holly"
-                    elif "cat" in text.lower()[:20]:
-                        character = "Cat"
-                    elif "kryten" in text.lower()[:20]:
-                        character = "Kryten"
-                    else:
-                        character = "Unknown"
+                    # Subtitles carry no speaker labels, and a name at the start of a line is
+                    # usually the person being *addressed*, so don't guess.
+                    character = "Unknown"
 
                 if is_memorable_quote(clean_text):
                     quotes.append(
@@ -223,14 +213,14 @@ def manual_curated_quotes() -> list[dict[str, Any]]:
         },
         {
             "id": 2,
-            "text": "I'm going to eat you little fishie!",
+            "text": "I'm gonna eat you little fishies!",
             "character": "Cat",
-            "episode": "Confidence and Paranoia",
+            "episode": "Future Echoes",
             "season": 1,
         },
         {
             "id": 3,
-            "text": "Smoke me a kipper, I'll be back for breakfast!",
+            "text": "Smoke me a kipper - I'll be back for breakfast.",
             "character": "Ace Rimmer",
             "episode": "Dimension Jump",
             "season": 4,
@@ -251,36 +241,30 @@ def manual_curated_quotes() -> list[dict[str, Any]]:
         },
         {
             "id": 6,
-            "text": "I'm not a god! I'm not a god!",
+            "text": "I'm not a god!",
             "character": "Lister",
-            "episode": "Waiting for God",
+            "episode": "Waiting For God",
             "season": 1,
         },
         {
             "id": 7,
-            "text": "So what is it? It's a small, off-duty Czechoslovakian traffic warden!",
-            "character": "Rimmer",
-            "episode": "Queeg",
-            "season": 2,
+            "text": "It's a small, off-duty Czechoslovakian traffic warden.",
+            "character": "Kryten",
+            "episode": "Camille",
+            "season": 4,
         },
-        {
-            "id": 8,
-            "text": "Gazpacho soup! I wanted it hot!",
-            "character": "Rimmer",
-            "episode": "Timeslides",
-            "season": 3,
-        },
+        {"id": 8, "text": "Gazpacho soup!", "character": "Rimmer", "episode": "Me²", "season": 1},
         {
             "id": 9,
-            "text": "I'm a fish!",
-            "character": "Lister",
-            "episode": "Backwards",
-            "season": 3,
+            "text": "Sir, are you absolutely sure? It does mean changing the bulb.",
+            "character": "Kryten",
+            "episode": "Legion",
+            "season": 6,
         },
         {
             "id": 10,
-            "text": "Silicon heaven? Where would all the calculators go?",
-            "character": "Lister",
+            "text": "No Silicon Heaven? Preposterous! Where would all the calculators go?",
+            "character": "Kryten",
             "episode": "The Last Day",
             "season": 3,
         },
@@ -293,7 +277,7 @@ def main() -> None:
     parser.add_argument(
         "--subs-dir",
         type=Path,
-        default="/Users/abuxton/src/github/forks/reddwarfsubs",
+        default="data/reddwarfsubs",
         help="Path to reddwarfsubs directory",
     )
     parser.add_argument(
@@ -354,7 +338,7 @@ def main() -> None:
         json.dump(all_quotes, f, indent=2, ensure_ascii=False)
 
     print(f"✅ Quotes saved to {args.output}")
-    print(f"🎉 Smeg! That's done!")
+    print("🎉 Smeg! That's done!")
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
 import json
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -136,9 +136,7 @@ class QuoteDatabase:
         # Check text length
         for quote in self.quotes:
             if len(quote.text) > 500:
-                errors.append(
-                    f"Quote {quote.id} text too long ({len(quote.text)} chars, max 500)"
-                )
+                errors.append(f"Quote {quote.id} text too long ({len(quote.text)} chars, max 500)")
 
         return errors
 
@@ -149,8 +147,8 @@ class Session:
 
     session_id: str = field(default_factory=lambda: str(uuid.uuid4()))
     used_quote_ids: set[int] = field(default_factory=set)
-    created_at: datetime = field(default_factory=datetime.utcnow)
-    last_activity: datetime = field(default_factory=datetime.utcnow)
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    last_activity: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
     def mark_quote_used(self, quote_id: int) -> None:
         """Mark quote as used in this session.
@@ -159,7 +157,7 @@ class Session:
             quote_id: ID of quote that was used
         """
         self.used_quote_ids.add(quote_id)
-        self.last_activity = datetime.utcnow()
+        self.last_activity = datetime.now(timezone.utc)
 
     def reset_if_exhausted(self, total_quotes: int) -> None:
         """Reset used quotes if all quotes have been consumed.
@@ -179,5 +177,5 @@ class Session:
         Returns:
             True if session is expired
         """
-        elapsed = (datetime.utcnow() - self.last_activity).total_seconds() / 60
+        elapsed = (datetime.now(timezone.utc) - self.last_activity).total_seconds() / 60
         return elapsed >= timeout_minutes
