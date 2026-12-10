@@ -20,7 +20,10 @@ def test_parse_basic() -> None:
 
 
 def test_parse_strips_bom_and_crlf() -> None:
-    text = "﻿1\r\n00:00:01,000 --> 00:00:02,000\r\nFirst line\r\n\r\n2\r\n00:00:03,000 --> 00:00:04,000\r\nSecond\r\n"
+    text = (
+        "\ufeff1\r\n00:00:01,000 --> 00:00:02,000\r\nFirst line\r\n\r\n"
+        "2\r\n00:00:03,000 --> 00:00:04,000\r\nSecond\r\n"
+    )
     cues = parse_srt(text)
     assert [c.text for c in cues] == ["First line", "Second"]
 
