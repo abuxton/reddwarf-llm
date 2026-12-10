@@ -106,6 +106,7 @@ cp .env.example .env    # then uncomment what you want to change
 | `OLLAMA_HOST` | `http://localhost:11434` | Where Ollama is listening |
 | `REDDWARF_K` | `6` | Excerpts given to the model per question |
 | `REDDWARF_THINK` | *(model default)* | `false` asks thinking models (e.g. `qwen3`) to skip their reasoning step. Not every model honours it; any reasoning that leaks into the reply is stripped. |
+| `REDDWARF_TIMEOUT` | `120` | Seconds to wait for an answer. Raise it for big models, which are slow the first time they load. |
 | `REDDWARF_TEMPERATURE` | `0.4` | Model creativity, 0–2 (lower sticks closer to the dialogue) |
 | `REDDWARF_SUBS_DIR` | `data/reddwarfsubs` | Subtitle folder |
 | `REDDWARF_DB_PATH` | `data/reddwarf.db` | SQLite database |
@@ -135,6 +136,8 @@ Design and plan: [`docs/superpowers/specs/2026-12-10-local-rag-design.md`](docs/
 ## Troubleshooting
 
 - **"Can't reach Ollama"**: start it with `ollama serve` (or `brew services start ollama`).
+  `make ollama-check` tests the connection.
+- **"didn't answer within 120 s"**: the model is running but slow; raise `REDDWARF_TIMEOUT`.
 - **"Ollama doesn't have the model"**: `make models` (or `ollama pull <model>`).
 - **"No dialogue in data/reddwarf.db yet"**: `make data ingest`.
 - **"No search index"**: `make index` (needed again after changing the embedding model).

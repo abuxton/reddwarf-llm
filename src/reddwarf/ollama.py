@@ -45,6 +45,14 @@ class OllamaClient:
             return False
         return True
 
+    def pull(self, model: str) -> None:
+        """Download a model into Ollama (blocks until done; large models take minutes)."""
+        body = self._request(
+            "POST", "/api/pull", {"model": model, "stream": False}, model, no_timeout=True
+        )
+        if body.get("status") != "success":
+            raise OllamaError(f"Pulling '{model}' didn't finish: {body!r}")
+
     def embed(self, model: str, texts: Sequence[str]) -> list[list[float]]:
         body = self._request("POST", "/api/embed", {"model": model, "input": list(texts)}, model)
         try:
@@ -75,18 +83,33 @@ class OllamaClient:
             raise OllamaError(f"Unexpected response from Ollama /api/chat: {body!r}") from exc
 
     def _request(
-        self, method: str, path: str, payload: Any = None, model: str | None = None
+        self,
+        method: str,
+        path: str,
+        payload: Any = None,
+        model: str | None = None,
+        *,
+        no_timeout: bool = False,
     ) -> Any:
         data = None if payload is None else json.dumps(payload).encode()
         req = urllib.request.Request(
             self.host + path, data=data, method=method, headers={"Content-Type": "application/json"}
         )
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            wait = None if no_timeout else self.timeout
+            with urllib.request.urlopen(req, timeout=wait) as resp:
                 return json.loads(resp.read() or b"{}")
         except urllib.error.HTTPError as exc:
             raise OllamaError(self._http_error_message(exc, model)) from exc
         except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+            if isinstance(exc, TimeoutError) or isinstance(
+                getattr(exc, "reason", None), TimeoutError
+            ):
+                raise OllamaError(
+                    f"Ollama at {self.host} didn't answer within {self.timeout:g} s. Large "
+                    "models can be slow, especially the first time they load: raise the "
+                    "limit with REDDWARF_TIMEOUT (seconds)."
+                ) from exc
             raise OllamaError(
                 f"Can't reach Ollama at {self.host} ({exc}). "
                 "Start it with `ollama serve` (or `brew services start ollama`)."
@@ -101,5 +124,8 @@ class OllamaClient:
         except (json.JSONDecodeError, AttributeError, ValueError):
             detail = ""
         if exc.code == 404 and re.search(r"not found", detail) and model:
-            return f"Ollama doesn't have the model '{model}'. Fetch it with `ollama pull {model}`."
+            return (
+                f"Ollama doesn't have the model '{model}'. "
+                f"Fetch it with `make models` (or `ollama pull {model}`)."
+            )
         return f"Ollama returned HTTP {exc.code}: {detail or exc.reason}"

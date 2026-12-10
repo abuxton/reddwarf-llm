@@ -16,6 +16,8 @@ SUBS_REPO      ?= https://github.com/science-room/reddwarfsubs.git
 export REDDWARF_CHAT_MODEL  := $(CHAT_MODEL)
 export REDDWARF_EMBED_MODEL := $(EMBED_MODEL)
 export REDDWARF_SUBS_DIR    := $(SUBS_DIR)
+# BOOKENDS=1 (or yes/true) wraps answers in quotes; anything else, including 0, doesn't.
+BOOKENDS_FLAG   = $(if $(filter 1 yes true YES TRUE True,$(BOOKENDS)),--bookends)
 # The question for `make ask` reaches the CLI through the environment, never the shell line.
 export Q
 
@@ -31,22 +33,28 @@ setup: ## Everything: install, fetch subtitles, pull models, ingest, index
 	@echo
 	@echo "✓ Holly is online. Try:  make ask Q=\"Why does Rimmer hate gazpacho soup?\"   or   make chat"
 
-ollama-check: ## Check that Ollama is installed and running
-	@command -v ollama >/dev/null 2>&1 || { echo "✗ Ollama is not installed: brew install ollama (or https://ollama.com/download)"; exit 1; }
-	@ollama list >/dev/null 2>&1 || { echo "✗ Ollama isn't running. Start it with: ollama serve   (or: brew services start ollama)"; exit 1; }
-	@echo "✓ Ollama is running"
+# Checked over HTTP, so it also works where Ollama runs elsewhere (e.g. a devcontainer).
+ollama-check: $(STAMP) ## Check that Ollama is reachable (at OLLAMA_HOST)
+	@$(RD) check
 
+# Uses the ollama CLI when present (progress bars), otherwise Ollama's HTTP API.
 models: ollama-check ## Pull the chat and embedding models into Ollama
-	ollama pull $(EMBED_MODEL)
-	ollama pull $(CHAT_MODEL)
+	@if command -v ollama >/dev/null 2>&1; then \
+		ollama pull $(EMBED_MODEL) && ollama pull $(CHAT_MODEL); \
+	else \
+		$(RD) pull $(EMBED_MODEL) $(CHAT_MODEL); \
+	fi
 
 data: ## Fetch (or update) the Red Dwarf subtitles from science-room/reddwarfsubs
 	@if [ -d "$(SUBS_DIR)/.git" ]; then \
 		git -C "$(SUBS_DIR)" pull --ff-only -q; \
+	elif [ -d "$(SUBS_DIR)" ] && [ -n "$$(ls -A "$(SUBS_DIR)")" ]; then \
+		echo "✓ Using the subtitles already in $(SUBS_DIR) (not a git checkout, so not updated)"; \
+		exit 0; \
 	else \
 		mkdir -p "$(dir $(SUBS_DIR))" && git clone --depth 1 -q $(SUBS_REPO) "$(SUBS_DIR)"; \
-	fi
-	@echo "✓ Subtitles in $(SUBS_DIR) (from $(SUBS_REPO))"
+	fi; \
+	echo "✓ Subtitles in $(SUBS_DIR) (from $(SUBS_REPO))"
 
 ingest: $(STAMP) ## Load the subtitles into the local SQLite database
 	$(RD) ingest
@@ -58,10 +66,10 @@ _require-q:
 	@[ -n "$$Q" ] || { echo 'Usage: make ask Q="Why does Rimmer hate gazpacho soup?"  [BOOKENDS=1]'; exit 2; }
 
 ask: _require-q $(STAMP) ollama-check ## Ask Holly one question: make ask Q="..." [BOOKENDS=1]
-	@$(RD) ask "$$Q" $(if $(BOOKENDS),--bookends)
+	@$(RD) ask "$$Q" $(BOOKENDS_FLAG)
 
 chat: $(STAMP) ollama-check ## Talk to Holly interactively [BOOKENDS=1]
-	@$(RD) chat $(if $(BOOKENDS),--bookends)
+	@$(RD) chat $(BOOKENDS_FLAG)
 
 stats: $(STAMP) ## Show what's in the database
 	@$(RD) stats

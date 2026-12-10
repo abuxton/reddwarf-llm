@@ -6,11 +6,17 @@ MK_DIR   := $(REPO_TOP)/common/mk
 .DEFAULT_GOAL := help
 
 # Optional local overrides (e.g. CHAT_MODEL=llama3.2:3b), exported to recipes.
-# Lines are KEY=value (an optional leading `export` and surrounding quotes are allowed).
-ENV_FILE := $(REPO_TOP)/.env
+# Lines are KEY=value. Allowed: a leading `export`, quotes around the value, and a
+# trailing ` # comment` (a `#` with no space before it is part of the value).
+ENV_FILE ?= $(REPO_TOP)/.env
+HASH := \#
 ifneq (,$(wildcard $(ENV_FILE)))
 ENV_KEYS := $(shell sed -n 's/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}\([A-Za-z_][A-Za-z0-9_]*\)=.*/\2/p' $(ENV_FILE))
-$(foreach k,$(ENV_KEYS),$(eval $(k) := $(shell sed -n 's/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}$(k)=//p' $(ENV_FILE) | tail -1 | sed -e 's/^"\(.*\)"[[:space:]]*$$/\1/' -e "s/^'\(.*\)'[[:space:]]*$$/\1/")))
+env_value = $(strip $(shell sed -n 's/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}$(1)=//p' $(ENV_FILE) | tail -1 \
+	| sed -e 's/[[:space:]]\{1,\}$(HASH).*$$//' -e 's/[[:space:]]*$$//' \
+	      -e 's/^"\(.*\)"$$/\1/' -e "s/^'\(.*\)'$$/\1/"))
+# Escape any `#` left in a value so make doesn't read it as a comment.
+$(foreach k,$(ENV_KEYS),$(eval $(k) := $(subst $(HASH),\$(HASH),$(call env_value,$(k)))))
 export $(ENV_KEYS)
 endif
 

@@ -9,7 +9,7 @@ from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 DEFAULT_OLLAMA_PORT = 11434
 
@@ -27,6 +27,11 @@ class OllamaSettings(BaseModel):
     # Thinking models (e.g. qwen3) reason before answering. None = the model's default;
     # False answers much faster. Leave None for models without a thinking mode.
     think: bool | None = None
+
+    @field_validator("host")
+    @classmethod
+    def _normalise_host(cls, value: str) -> str:
+        return normalise_host(value)
 
 
 class RetrievalSettings(BaseModel):
@@ -67,6 +72,7 @@ _ENV_OVERRIDES: dict[str, tuple[str, str]] = {
     "REDDWARF_EMBED_MODEL": ("ollama", "embed_model"),
     "REDDWARF_TEMPERATURE": ("ollama", "temperature"),
     "REDDWARF_THINK": ("ollama", "think"),
+    "REDDWARF_TIMEOUT": ("ollama", "timeout_seconds"),
     "REDDWARF_K": ("retrieval", "k"),
     "REDDWARF_SUBS_DIR": ("paths", "subs_dir"),
     "REDDWARF_DB_PATH": ("paths", "db_path"),
@@ -78,7 +84,11 @@ def normalise_host(host: str) -> str:
 
     ``127.0.0.1:11434`` -> ``http://127.0.0.1:11434``; ``0.0.0.0`` (a bind address)
     -> ``http://localhost:11434``; trailing slashes are dropped. A host given without
-    a scheme gets ``http://`` and, if it has no port, Ollama's default port.
+    a scheme gets ``http://`` and, if it has no port, Ollama's default port. IPv6
+    addresses keep their brackets.
+
+    Raises:
+        ValueError: if the port isn't a number.
     """
     raw = host.strip().rstrip("/")
     has_scheme = "://" in raw
@@ -86,9 +96,14 @@ def normalise_host(host: str) -> str:
     hostname = parts.hostname or "localhost"
     if hostname == "0.0.0.0":
         hostname = "localhost"
-    port = parts.port
+    try:
+        port = parts.port
+    except ValueError as exc:
+        raise ValueError(f"invalid port in Ollama host {host!r}") from exc
     if port is None and not has_scheme:
         port = DEFAULT_OLLAMA_PORT
+    if ":" in hostname:  # IPv6 literal
+        hostname = f"[{hostname}]"
     netloc = hostname if port is None else f"{hostname}:{port}"
     return urlunsplit((parts.scheme, netloc, parts.path.rstrip("/"), "", ""))
 
@@ -113,16 +128,18 @@ def load_settings(config_path: str | None = None) -> Settings:
     for var, (section, field) in _ENV_OVERRIDES.items():
         value = os.getenv(var)
         if value:
-            data.setdefault(section, {})[field] = value
+            if not isinstance(data.get(section), dict):
+                data[section] = {}
+            data[section][field] = value
 
-    settings = Settings(**data)
-    settings.ollama.host = normalise_host(settings.ollama.host)
-    return settings
+    return Settings(**data)
 
 
 def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> None:
     """Deep-merge ``override`` into ``base`` in place."""
     for key, value in override.items():
+        if value is None:  # an empty YAML section (`ollama:`) changes nothing
+            continue
         if key in base and isinstance(base[key], dict) and isinstance(value, dict):
             _deep_merge(base[key], value)
         else:

@@ -16,6 +16,7 @@ ENV_VARS = [
     "REDDWARF_SUBS_DIR",
     "REDDWARF_DB_PATH",
     "REDDWARF_THINK",
+    "REDDWARF_TIMEOUT",
 ]
 
 
@@ -74,6 +75,9 @@ def test_ollama_host_normalised() -> None:
     assert normalise_host("http://h:1/") == "http://h:1"
     assert normalise_host("https://ollama.local") == "https://ollama.local"
     assert normalise_host("myhost") == "http://myhost:11434"
+    assert normalise_host("[::1]:11434") == "http://[::1]:11434"
+    assert normalise_host("[::1]") == "http://[::1]:11434"
+    assert normalise_host("http://[fe80::1]:8080/") == "http://[fe80::1]:8080"
 
 
 def test_think_defaults_to_model_choice() -> None:
@@ -84,3 +88,23 @@ def test_think_defaults_to_model_choice() -> None:
 def test_think_env_override(monkeypatch: pytest.MonkeyPatch, value: str, expected: bool) -> None:
     monkeypatch.setenv("REDDWARF_THINK", value)
     assert load_settings().ollama.think is expected
+
+
+def test_bad_host_port_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OLLAMA_HOST", "localhost:abc")
+    with pytest.raises(ValidationError, match="host"):
+        load_settings()
+
+
+def test_timeout_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("REDDWARF_TIMEOUT", "300")
+    assert load_settings().ollama.timeout_seconds == 300.0
+
+
+def test_empty_section_in_custom_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = tmp_path / "c.yaml"
+    cfg.write_text("ollama:\nretrieval:\n")
+    monkeypatch.setenv("REDDWARF_CHAT_MODEL", "x")
+    settings = load_settings(str(cfg))
+    assert settings.ollama.chat_model == "x"
+    assert settings.retrieval.k == 6

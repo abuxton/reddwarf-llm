@@ -127,3 +127,37 @@ def test_chat_sends_think_flag(fake: FakeOllama) -> None:
         "qwen3", [{"role": "user", "content": "hi"}], temperature=0.4, think=False
     )
     assert fake.requests[0][2]["think"] is False
+
+
+def _silent_server() -> tuple[socket.socket, str]:
+    """A server that accepts connections but never answers."""
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    s.listen(5)
+    return s, f"http://127.0.0.1:{s.getsockname()[1]}"
+
+
+def test_timeout_message_is_not_ollama_down() -> None:
+    server, url = _silent_server()
+    try:
+        with pytest.raises(OllamaError) as err:
+            OllamaClient(url, timeout=0.3).chat(
+                "m", [{"role": "user", "content": "hi"}], temperature=0.4
+            )
+    finally:
+        server.close()
+    message = str(err.value)
+    assert "REDDWARF_TIMEOUT" in message
+    assert "ollama serve" not in message
+
+
+def test_pull_posts_model(fake: FakeOllama) -> None:
+    fake.responses["/api/pull"] = (200, {"status": "success"})
+    OllamaClient(fake.url).pull("nomic-embed-text")
+    assert fake.requests == [("POST", "/api/pull", {"model": "nomic-embed-text", "stream": False})]
+
+
+def test_pull_reports_failure(fake: FakeOllama) -> None:
+    fake.responses["/api/pull"] = (500, {"error": "pull model manifest: file does not exist"})
+    with pytest.raises(OllamaError, match="manifest"):
+        OllamaClient(fake.url).pull("nope")

@@ -18,9 +18,19 @@ class FakeOllama(FakeEmbedder, FakeChat):
     def __init__(self, reply: str = "Holly here [1].") -> None:
         FakeEmbedder.__init__(self)
         FakeChat.__init__(self, reply)
+        self.pulled: list[str] = []
+
+    def ping(self) -> bool:
+        return True
+
+    def pull(self, model: str) -> None:
+        self.pulled.append(model)
 
 
 class BrokenOllama(FakeOllama):
+    def ping(self) -> bool:
+        return False
+
     def embed(self, model: str, texts: Sequence[str]) -> list[list[float]]:
         raise OllamaError("Can't reach Ollama at http://x. Start it with `ollama serve`.")
 
@@ -139,3 +149,53 @@ def test_cli_ask_passes_think_setting(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("REDDWARF_THINK", "false")
     assert main(["ask", "curry?"], client_factory=_factory(fake)) == 0
     assert fake.think_flags == [False]
+
+
+class FlakyOllama(FakeOllama):
+    """Fails the first chat request, then works."""
+
+    def chat(self, model: str, messages: Sequence[Mapping[str, str]], **kwargs: Any) -> str:
+        if not self.chat_calls:
+            self.chat_calls.append((model, [], 0.0))
+            raise OllamaError("Ollama didn't answer within 120 s.")
+        return super().chat(model, messages, **kwargs)
+
+
+def test_cli_chat_survives_failed_question(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = FlakyOllama("Second time lucky [1].")
+    main(["ingest"])
+    main(["index"], client_factory=_factory(fake))
+    inputs = iter(["first", "second", "quit"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(inputs))
+    assert main(["chat"], client_factory=_factory(fake)) == 0
+    captured = capsys.readouterr()
+    assert "didn't answer" in captured.err
+    assert "Second time lucky [1]." in captured.out
+
+
+def test_cli_check_ok(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["check"], client_factory=_factory(FakeOllama())) == 0
+    assert "Ollama is running" in capsys.readouterr().out
+
+
+def test_cli_check_down(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["check"], client_factory=_factory(BrokenOllama())) == 1
+    assert "ollama serve" in capsys.readouterr().err
+
+
+def test_cli_pull(capsys: pytest.CaptureFixture[str]) -> None:
+    fake = FakeOllama()
+    assert main(["pull", "nomic-embed-text", "qwen2.5:7b"], client_factory=_factory(fake)) == 0
+    assert fake.pulled == ["nomic-embed-text", "qwen2.5:7b"]
+
+
+def test_cli_bad_host_port(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OLLAMA_HOST", "localhost:abc")
+    assert main(["stats"]) == 1
+    err = capsys.readouterr().err
+    assert "ollama.host" in err
+    assert "Traceback" not in err

@@ -22,7 +22,11 @@ HISTORY_TURNS = 6  # chat messages (user + assistant) carried into the next ques
 
 
 class OllamaLike(Embedder, ChatModel, Protocol):
-    """Anything that can both embed and chat (OllamaClient, or a test double)."""
+    """Anything that can embed, chat, ping and pull (OllamaClient, or a test double)."""
+
+    def ping(self) -> bool: ...
+
+    def pull(self, model: str) -> None: ...
 
 
 ClientFactory = Callable[[Settings], OllamaLike]
@@ -51,6 +55,9 @@ def _parser() -> argparse.ArgumentParser:
     chat = sub.add_parser("chat", help="interactive conversation with Holly")
     chat.add_argument("--bookends", action="store_true", help="wrap answers in two quotes")
     sub.add_parser("stats", help="show what's in the database")
+    sub.add_parser("check", help="check that Ollama is reachable")
+    pull = sub.add_parser("pull", help="download models into Ollama")
+    pull.add_argument("models", nargs="+")
     return parser
 
 
@@ -143,7 +150,12 @@ def _cmd_chat(settings: Settings, client: OllamaLike, bookends: bool) -> None:
                 break
             if not question:
                 continue
-            answer = answerer.ask(question, history)
+            try:
+                answer = answerer.ask(question, history)
+            except (OllamaError, IndexNotBuiltError) as exc:
+                # One failed question shouldn't end the conversation.
+                print(f"✗ {exc}", file=sys.stderr)
+                continue
             quotes = _bookends(settings, session) if bookends else None
             print("\n" + format_answer(answer, quotes))
             history += [
@@ -153,6 +165,22 @@ def _cmd_chat(settings: Settings, client: OllamaLike, bookends: bool) -> None:
             history = history[-HISTORY_TURNS:]
     finally:
         store.close()
+
+
+def _cmd_check(settings: Settings, client: OllamaLike) -> None:
+    if not client.ping():
+        raise UserError(
+            f"Can't reach Ollama at {settings.ollama.host}. Start it with `ollama serve` "
+            "(or `brew services start ollama`), or set OLLAMA_HOST."
+        )
+    print(f"✓ Ollama is running at {settings.ollama.host}")
+
+
+def _cmd_pull(client: OllamaLike, models: Sequence[str]) -> None:
+    for model in models:
+        print(f"⬇ Pulling {model} (large models take a while)...", flush=True)
+        client.pull(model)
+        print(f"✓ {model}")
 
 
 def _cmd_stats(settings: Settings) -> None:
@@ -182,6 +210,10 @@ def main(argv: Sequence[str] | None = None, client_factory: ClientFactory | None
             _cmd_ask(settings, make_client(settings), args.question, args.bookends)
         elif args.command == "chat":
             _cmd_chat(settings, make_client(settings), args.bookends)
+        elif args.command == "check":
+            _cmd_check(settings, make_client(settings))
+        elif args.command == "pull":
+            _cmd_pull(make_client(settings), args.models)
         else:
             _cmd_stats(settings)
     except ValidationError as exc:
