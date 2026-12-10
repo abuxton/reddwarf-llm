@@ -91,7 +91,13 @@ CLI is also available as `.venv/bin/python -m reddwarf {ingest,index,ask,chat,st
 
 ## Configuration
 
-Set these in your shell, on the `make` command line, or in a `.env` file at the repo root:
+Set these in your shell, on the `make` command line, or in a `.env` file at the repo root.
+Start from the commented template, which lists every setting with its default:
+
+```bash
+cp .env.example .env    # then uncomment what you want to change
+```
+
 
 | Variable | Default | Purpose |
 |---|---|---|
