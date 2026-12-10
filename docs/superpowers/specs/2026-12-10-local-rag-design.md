@@ -52,7 +52,9 @@ supersedes that spec's "bookend" approach as the core; bookends survive as an op
 
 - Python 3.12 via `uv`; package `reddwarf` under `src/`; CLI `python -m reddwarf`
   (`ingest`, `index`, `ask`, `chat`, `stats`).
-- Defaults: embed model `nomic-embed-text`, chat model `llama3.2:3b`; both overridable.
+- Defaults: embed model `nomic-embed-text`, chat model `qwen2.5:7b`; both overridable.
+  (Originally `llama3.2:3b`; changed after end-to-end testing showed the 3B model
+  misreading correct excerpts. `llama3.2:3b` remains the documented light option.)
 - Ollama spoken to over its HTTP API using the standard library (no client package).
 - Chunking: subtitle cues grouped into scene-ish windows (≤800 chars, break on ≥8 s gap,
   2-cue overlap on size breaks).

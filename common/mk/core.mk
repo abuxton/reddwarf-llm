@@ -5,7 +5,7 @@ MK_DIR   := $(REPO_TOP)/common/mk
 
 .DEFAULT_GOAL := help
 
-# Optional local overrides (e.g. REDDWARF_CHAT_MODEL=qwen2.5:7b), exported to recipes.
+# Optional local overrides (e.g. CHAT_MODEL=llama3.2:3b), exported to recipes.
 # Lines are KEY=value (an optional leading `export` and surrounding quotes are allowed).
 ENV_FILE := $(REPO_TOP)/.env
 ifneq (,$(wildcard $(ENV_FILE)))

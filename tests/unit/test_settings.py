@@ -26,7 +26,7 @@ def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_defaults_load() -> None:
     settings = load_settings()
-    assert settings.ollama.chat_model == "llama3.2:3b"
+    assert settings.ollama.chat_model == "qwen2.5:7b"
     assert settings.ollama.embed_model == "nomic-embed-text"
     assert settings.ollama.host == "http://localhost:11434"
     assert settings.retrieval.k == 6
@@ -36,12 +36,12 @@ def test_defaults_load() -> None:
 
 
 def test_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("REDDWARF_CHAT_MODEL", "qwen2.5:7b")
+    monkeypatch.setenv("REDDWARF_CHAT_MODEL", "llama3.2:3b")
     monkeypatch.setenv("REDDWARF_K", "3")
     monkeypatch.setenv("REDDWARF_DB_PATH", "/tmp/x.db")
     monkeypatch.setenv("OLLAMA_HOST", "127.0.0.1:9999")
     settings = load_settings()
-    assert settings.ollama.chat_model == "qwen2.5:7b"
+    assert settings.ollama.chat_model == "llama3.2:3b"
     assert settings.retrieval.k == 3
     assert settings.paths.db_path == "/tmp/x.db"
     assert settings.ollama.host == "http://127.0.0.1:9999"
@@ -52,7 +52,7 @@ def test_custom_config_merges(tmp_path: Path) -> None:
     cfg.write_text("ollama:\n  embed_model: mxbai-embed-large\n")
     settings = load_settings(str(cfg))
     assert settings.ollama.embed_model == "mxbai-embed-large"
-    assert settings.ollama.chat_model == "llama3.2:3b"
+    assert settings.ollama.chat_model == "qwen2.5:7b"
 
 
 def test_missing_config_raises(tmp_path: Path) -> None:

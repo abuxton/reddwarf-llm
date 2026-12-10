@@ -9,7 +9,7 @@ UV             := $(shell command -v uv 2>/dev/null)
 RD             := $(PY) -m reddwarf
 
 # Models and data (override on the command line, in .env, or via REDDWARF_* env vars).
-CHAT_MODEL     ?= $(or $(REDDWARF_CHAT_MODEL),llama3.2:3b)
+CHAT_MODEL     ?= $(or $(REDDWARF_CHAT_MODEL),qwen2.5:7b)
 EMBED_MODEL    ?= $(or $(REDDWARF_EMBED_MODEL),nomic-embed-text)
 SUBS_DIR       ?= $(or $(REDDWARF_SUBS_DIR),data/reddwarfsubs)
 SUBS_REPO      ?= https://github.com/science-room/reddwarfsubs.git

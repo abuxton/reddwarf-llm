@@ -23,8 +23,9 @@ Sources:
   ...
 ```
 
-The default `llama3.2:3b` is small and quick but can still muddle details. For better
-answers, use a bigger model: `make models ask CHAT_MODEL=qwen2.5:7b Q="..."`.
+The default chat model is `qwen2.5:7b` (about 4.7 GB, comfortable on a 16 GB+ Mac). On a
+smaller machine, use the lighter `llama3.2:3b` (about 2 GB). It's quicker, but muddles more
+details: `make models ask CHAT_MODEL=llama3.2:3b Q="..."`.
 
 ## How it works
 
@@ -36,7 +37,7 @@ answers, use a bigger model: `make models ask CHAT_MODEL=qwen2.5:7b Q="..."`.
 3. **`make index`** has a local embedding model (`nomic-embed-text`) turn each chunk
    into a vector, so questions can match by meaning as well as by exact words.
 4. **`make ask` / `make chat`** find the most relevant chunks (keyword and meaning
-   search, merged), hand them to a local chat model (`llama3.2:3b`) with Holly's
+   search, merged), hand them to a local chat model (`qwen2.5:7b`) with Holly's
    persona, and print the answer with numbered sources: episode and timestamp.
 
 The subtitles don't say who is speaking, so sources are cited by episode and time.
@@ -44,7 +45,7 @@ Holly is told to say when she isn't sure who said what.
 
 ## Requirements
 
-- macOS or Linux, about 4 GB free disk for models + data
+- macOS or Linux, about 6 GB free disk for models + data (8 GB+ RAM; 16 GB+ recommended)
 - [Ollama](https://ollama.com/download): `brew install ollama`
 - [uv](https://docs.astral.sh/uv/) (`brew install uv`) **or** Python 3.12 on your PATH
 - `git` and `make`
@@ -86,7 +87,7 @@ Set these in your shell, on the `make` command line, or in a `.env` file at the 
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `REDDWARF_CHAT_MODEL` (or `CHAT_MODEL`) | `llama3.2:3b` | Ollama model that writes the answers. On a 16 GB+ Mac, `qwen2.5:7b` is a good step up. |
+| `REDDWARF_CHAT_MODEL` (or `CHAT_MODEL`) | `qwen2.5:7b` | Ollama model that writes the answers. `llama3.2:3b` is lighter and faster for 8 GB machines. |
 | `REDDWARF_EMBED_MODEL` (or `EMBED_MODEL`) | `nomic-embed-text` | Ollama embedding model. Changing it needs `make index` again. |
 | `OLLAMA_HOST` | `http://localhost:11434` | Where Ollama is listening |
 | `REDDWARF_K` | `6` | Excerpts given to the model per question |
