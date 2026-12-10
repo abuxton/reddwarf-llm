@@ -11,10 +11,10 @@ class FakeEmbedder:
     """Deterministic bag-of-words embeddings over VOCAB (plus a constant bias dimension)."""
 
     def __init__(self) -> None:
-        self.calls: list[list[str]] = []
+        self.embed_calls: list[list[str]] = []
 
     def embed(self, model: str, texts: Sequence[str]) -> list[list[float]]:
-        self.calls.append(list(texts))
+        self.embed_calls.append(list(texts))
         vectors = []
         for text in texts:
             words = re.findall(r"\w+", text.lower())
@@ -27,10 +27,8 @@ class FakeChat:
 
     def __init__(self, reply: str = "Holly here.") -> None:
         self.reply = reply
-        self.calls: list[tuple[str, list[dict[str, str]], float]] = []
+        self.chat_calls: list[tuple[str, list[dict[str, str]], float]] = []
 
-    def chat(
-        self, model: str, messages: Sequence[Mapping[str, str]], *, temperature: float
-    ) -> str:
-        self.calls.append((model, [dict(m) for m in messages], temperature))
+    def chat(self, model: str, messages: Sequence[Mapping[str, str]], *, temperature: float) -> str:
+        self.chat_calls.append((model, [dict(m) for m in messages], temperature))
         return self.reply

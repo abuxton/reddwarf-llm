@@ -6,8 +6,65 @@ VENV_DIR       := .venv
 PY             := $(VENV_DIR)/bin/python
 STAMP          := $(VENV_DIR)/.installed
 UV             := $(shell command -v uv 2>/dev/null)
+RD             := $(PY) -m reddwarf
+
+# Models and data (override on the command line, in .env, or via REDDWARF_* env vars).
+CHAT_MODEL     ?= $(or $(REDDWARF_CHAT_MODEL),llama3.2:3b)
+EMBED_MODEL    ?= $(or $(REDDWARF_EMBED_MODEL),nomic-embed-text)
+SUBS_DIR       ?= $(or $(REDDWARF_SUBS_DIR),data/reddwarfsubs)
+SUBS_REPO      ?= https://github.com/science-room/reddwarfsubs.git
+export REDDWARF_CHAT_MODEL  := $(CHAT_MODEL)
+export REDDWARF_EMBED_MODEL := $(EMBED_MODEL)
+export REDDWARF_SUBS_DIR    := $(SUBS_DIR)
+# The question for `make ask` reaches the CLI through the environment, never the shell line.
+export Q
 
 .PHONY: install test lint format clean distclean pre-commit-install pre-commit-run
+.PHONY: setup ollama-check models data ingest index ask chat stats _require-q
+
+setup: ## Everything: install, fetch subtitles, pull models, ingest, index
+	@$(MAKE) --no-print-directory install
+	@$(MAKE) --no-print-directory data
+	@$(MAKE) --no-print-directory models
+	@$(MAKE) --no-print-directory ingest
+	@$(MAKE) --no-print-directory index
+	@echo
+	@echo "✓ Holly is online. Try:  make ask Q=\"Why does Rimmer hate gazpacho soup?\"   or   make chat"
+
+ollama-check: ## Check that Ollama is installed and running
+	@command -v ollama >/dev/null 2>&1 || { echo "✗ Ollama is not installed: brew install ollama (or https://ollama.com/download)"; exit 1; }
+	@ollama list >/dev/null 2>&1 || { echo "✗ Ollama isn't running. Start it with: ollama serve   (or: brew services start ollama)"; exit 1; }
+	@echo "✓ Ollama is running"
+
+models: ollama-check ## Pull the chat and embedding models into Ollama
+	ollama pull $(EMBED_MODEL)
+	ollama pull $(CHAT_MODEL)
+
+data: ## Fetch (or update) the Red Dwarf subtitles from science-room/reddwarfsubs
+	@if [ -d "$(SUBS_DIR)/.git" ]; then \
+		git -C "$(SUBS_DIR)" pull --ff-only -q; \
+	else \
+		mkdir -p "$(dir $(SUBS_DIR))" && git clone --depth 1 -q $(SUBS_REPO) "$(SUBS_DIR)"; \
+	fi
+	@echo "✓ Subtitles in $(SUBS_DIR) (from $(SUBS_REPO))"
+
+ingest: $(STAMP) ## Load the subtitles into the local SQLite database
+	$(RD) ingest
+
+index: $(STAMP) ollama-check ## Embed the dialogue so it can be searched
+	$(RD) index
+
+_require-q:
+	@[ -n "$$Q" ] || { echo 'Usage: make ask Q="Why does Rimmer hate gazpacho soup?"  [BOOKENDS=1]'; exit 2; }
+
+ask: _require-q $(STAMP) ollama-check ## Ask Holly one question: make ask Q="..." [BOOKENDS=1]
+	@$(RD) ask "$$Q" $(if $(BOOKENDS),--bookends)
+
+chat: $(STAMP) ollama-check ## Talk to Holly interactively [BOOKENDS=1]
+	@$(RD) chat $(if $(BOOKENDS),--bookends)
+
+stats: $(STAMP) ## Show what's in the database
+	@$(RD) stats
 
 install: $(STAMP) ## Create .venv (Python 3.12) and install the package + dev tools
 

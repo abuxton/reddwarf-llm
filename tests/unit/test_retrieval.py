@@ -31,7 +31,7 @@ def test_build_index_embeds_all() -> None:
         store, embedder, "m", batch_size=2, progress=lambda d, t: progress.append((d, t))
     )
     assert count == 5
-    assert [len(c) for c in embedder.calls] == [2, 2, 1]
+    assert [len(c) for c in embedder.embed_calls] == [2, 2, 1]
     assert progress[-1] == (5, 5)
     assert store.chunks_missing_embeddings("m") == []
 

@@ -47,9 +47,7 @@ class OllamaClient:
         except (KeyError, TypeError) as exc:
             raise OllamaError(f"Unexpected response from Ollama /api/embed: {body!r}") from exc
 
-    def chat(
-        self, model: str, messages: Sequence[Mapping[str, str]], *, temperature: float
-    ) -> str:
+    def chat(self, model: str, messages: Sequence[Mapping[str, str]], *, temperature: float) -> str:
         payload = {
             "model": model,
             "messages": [dict(m) for m in messages],
